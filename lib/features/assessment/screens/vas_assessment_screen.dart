@@ -45,8 +45,12 @@ class _VasAssessmentScreenState extends State<VasAssessmentScreen> {
 
     // Get NRS score from navigation arguments (only once)
     if (_nrsScore == null) {
-      final args = ModalRoute.of(context)!.settings.arguments as Map?;
-      _nrsScore = args?['nrsScore'] as int?;
+      final route = ModalRoute.of(context);
+      final args = route?.settings.arguments;
+
+      if (args is Map && args['nrsScore'] is int) {
+        _nrsScore = args['nrsScore'];
+      }
     }
   }
 

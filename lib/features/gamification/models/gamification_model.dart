@@ -249,10 +249,21 @@ class UserStatsModel {
   /// }
   /// ```
   factory UserStatsModel.fromMap(Map<String, dynamic> map) {
-    // TODO: IMPLEMENT THIS METHOD
-    // Apply the pattern you learned in Phase 1 and 2
-    throw UnimplementedError('fromMap() not implemented yet');
-  }
+    return UserStatsModel(
+      odId: map['id'] as String,
+      studyId: map['study_id'] as String,
+      totalPoints: map['total_points'] as int,
+      currentStreak: map['current_streak'] as int,
+      longestStreak: map['longest_streak'] as int,
+      totalAssessments: map['total_assessments'] as int,
+      earlyCompletions: map['early_completions'] as int,
+      lastAssessmentDate: DateTime.parse(
+        map['last_assessment_date'] as String,
+      ),
+      createdAt: DateTime.parse(map['created_at'] as String),
+      updatedAt: DateTime.parse(map['updated_at'] as String),
+    );
+}
 
   // ==========================================================================
   // TODO 2: IMPLEMENT copyWith()
@@ -285,9 +296,19 @@ class UserStatsModel {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
-    // TODO: IMPLEMENT THIS METHOD
-    // Apply the pattern you learned in Phase 1 and 2
-    throw UnimplementedError('copyWith() not implemented yet');
+    return UserStatsModel(
+      odId: odId ?? this.odId,
+      studyId: studyId ?? this.studyId,
+      totalPoints: totalPoints ?? this.totalPoints,
+      currentStreak: currentStreak ?? this.currentStreak,
+      longestStreak: longestStreak ?? this.longestStreak,
+      totalAssessments: totalAssessments ?? this.totalAssessments,
+      earlyCompletions: earlyCompletions ?? this.earlyCompletions,
+      lastAssessmentDate:
+          lastAssessmentDate ?? this.lastAssessmentDate,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? DateTime.now(),
+    );
   }
 
   @override
@@ -354,9 +375,15 @@ class BadgeModel {
   ///   );
   /// }
   /// ```
-  factory BadgeModel.fromMap(Map<String, dynamic> map) {
-    // TODO: IMPLEMENT THIS METHOD
-    throw UnimplementedError('fromMap() not implemented yet');
+    factory BadgeModel.fromMap(Map<String, dynamic> map) {
+    return BadgeModel(
+      id: map['id'] as String,
+      studyId: map['study_id'] as String,
+      badgeType: BadgeType.values.firstWhere(
+        (e) => e.name == map['badge_type'],
+      ),
+      earnedAt: DateTime.parse(map['earned_at'] as String),
+    );
   }
 
   @override

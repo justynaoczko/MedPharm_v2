@@ -151,10 +151,42 @@ class GamificationProvider with ChangeNotifier {
     required String studyId,
     bool isEarly = false,
   }) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // This connects assessment completion to gamification
-    throw UnimplementedError('recordAssessmentCompletion() not implemented yet');
+    try {
+      _isLoading = true;
+      _errorMessage = null;
+      _newlyEarnedBadges = [];
+      _lastPointsAwarded = 0;
+      notifyListeners();
+
+      // 1. Award points for assessment
+      final pointsAwarded =
+          await _gamificationService.awardPointsForAssessment(
+        studyId: studyId,
+        isEarly: isEarly,
+      );
+      _lastPointsAwarded = pointsAwarded;
+
+      // 2. Check and award badges
+      final newBadges =
+          await _gamificationService.checkAndAwardBadges(studyId);
+      _newlyEarnedBadges = newBadges;
+
+      // 3. Reload stats and badges to get updated state
+      _userStats =
+          await _gamificationService.getOrCreateUserStats(studyId);
+      _earnedBadges =
+          await _gamificationService.getEarnedBadges(studyId);
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      print('Error recording assessment completion: $e');
+      _isLoading = false;
+      _errorMessage = 'Failed to update gamification progress';
+      notifyListeners();
+    }
   }
+
 
   // ==========================================================================
   // TODO 2: REFRESH ALL GAMIFICATION DATA
@@ -172,10 +204,26 @@ class GamificationProvider with ChangeNotifier {
   ///
   /// This is similar to refreshAssessments() from Phase 2!
   Future<void> refreshGamificationData(String studyId) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // Same pattern as Phase 2 refresh methods
-    throw UnimplementedError('refreshGamificationData() not implemented yet');
+    try {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+
+      _userStats =
+          await _gamificationService.getOrCreateUserStats(studyId);
+      _earnedBadges =
+          await _gamificationService.getEarnedBadges(studyId);
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      print('Error refreshing gamification data: $e');
+      _isLoading = false;
+      _errorMessage = 'Failed to refresh gamification data';
+      notifyListeners();
+    }
   }
+
 
   // ==========================================================================
   // TODO 3: CLEAR NEW BADGES
@@ -193,11 +241,10 @@ class GamificationProvider with ChangeNotifier {
   ///
   /// This is the simplest TODO in this file!
   void clearNewBadges() {
-    // TODO: IMPLEMENT THIS METHOD
-    // Very simple - just clear the lists and notify
-    throw UnimplementedError('clearNewBadges() not implemented yet');
+    _newlyEarnedBadges = [];
+    _lastPointsAwarded = 0;
+    notifyListeners();
   }
-
   // ==========================================================================
   // HELPER METHODS - FULLY IMPLEMENTED
   // ==========================================================================

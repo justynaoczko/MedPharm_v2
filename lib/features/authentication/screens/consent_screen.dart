@@ -63,6 +63,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
         ),
       );
     }
+    Navigator.pushReplacementNamed(context, '/home');
   }
 
   @override

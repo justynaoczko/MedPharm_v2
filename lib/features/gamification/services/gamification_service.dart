@@ -145,11 +145,52 @@ class GamificationService {
     required String studyId,
     bool isEarly = false,
   }) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // This is the most important method in gamification!
-    // Follow the steps outlined above.
-    throw UnimplementedError('awardPointsForAssessment() not implemented yet');
+    try {
+      final stats = await getOrCreateUserStats(studyId);
+
+      int points = PointValues.assessmentComplete;
+
+      // First assessment bonus
+      if (stats.totalAssessments == 0) {
+        points += PointValues.firstAssessment;
+      }
+
+      // Early bonus
+      if (isEarly) {
+        points += PointValues.earlyBonus;
+      }
+
+      final now = DateTime.now();
+      int newStreak = stats.currentStreak;
+
+      if (_isToday(stats.lastAssessmentDate)) {
+        // already counted today → do nothing
+      } else if (_wasYesterday(stats.lastAssessmentDate)) {
+        newStreak += 1;
+      } else {
+        newStreak = 1;
+      }
+
+      final updatedStats = stats.copyWith(
+        totalPoints: stats.totalPoints + points,
+        totalAssessments: stats.totalAssessments + 1,
+        currentStreak: newStreak,
+        longestStreak:
+            newStreak > stats.longestStreak ? newStreak : stats.longestStreak,
+        earlyCompletions:
+            isEarly ? stats.earlyCompletions + 1 : stats.earlyCompletions,
+        lastAssessmentDate: now,
+      );
+
+      await saveUserStats(updatedStats);
+
+      return points;
+    } catch (e) {
+      print('Error awarding points: $e');
+      rethrow;
+    }
   }
+
 
   // ==========================================================================
   // TODO 2: CHECK AND AWARD BADGES
@@ -212,9 +253,49 @@ class GamificationService {
   /// }
   /// ```
   Future<List<BadgeModel>> checkAndAwardBadges(String studyId) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // Check all badge conditions and award new ones
-    throw UnimplementedError('checkAndAwardBadges() not implemented yet');
+    try {
+      final stats = await getOrCreateUserStats(studyId);
+      final earnedBadges = await getEarnedBadges(studyId);
+      final earnedTypes = earnedBadges.map((b) => b.badgeType).toSet();
+
+      final newBadges = <BadgeModel>[];
+
+      void tryAward(BadgeType type, bool condition) async {
+        if (condition && !earnedTypes.contains(type)) {
+          final badge = BadgeModel(studyId: studyId, badgeType: type);
+          await saveBadge(badge);
+          newBadges.add(badge);
+        }
+      }
+
+      // Milestones
+      tryAward(BadgeType.firstAssessment, stats.totalAssessments >= 1);
+      tryAward(BadgeType.tenthAssessment, stats.totalAssessments >= 10);
+      tryAward(BadgeType.twentyFifthAssessment, stats.totalAssessments >= 25);
+      tryAward(BadgeType.fiftiethAssessment, stats.totalAssessments >= 50);
+      tryAward(BadgeType.hundredthAssessment, stats.totalAssessments >= 100);
+
+      // Streaks
+      tryAward(BadgeType.streak3Day, stats.currentStreak >= 3);
+      tryAward(BadgeType.streak7Day, stats.currentStreak >= 7);
+      tryAward(BadgeType.streak14Day, stats.currentStreak >= 14);
+      tryAward(BadgeType.streak30Day, stats.currentStreak >= 30);
+
+      // Special
+      tryAward(BadgeType.earlyBird, stats.earlyCompletions >= 5);
+      tryAward(BadgeType.dedicated, stats.longestStreak >= 30);
+
+      // Perfect week
+      final weekly = await getWeeklyCompletion(studyId);
+      if (weekly.length == 7 && weekly.values.every((v) => v)) {
+        tryAward(BadgeType.perfectWeek, true);
+      }
+
+      return newBadges;
+    } catch (e) {
+      print('Error checking badges: $e');
+      return [];
+    }
   }
 
   // ==========================================================================
@@ -232,11 +313,26 @@ class GamificationService {
   /// 5. Return List<BadgeModel>
   ///
   /// This is similar to getAssessmentHistory() from Phase 2!
+  /// 
+  
   Future<List<BadgeModel>> getEarnedBadges(String studyId) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // Same pattern as getting assessment history
-    throw UnimplementedError('getEarnedBadges() not implemented yet');
+    try {
+      final db = await _databaseService.database;
+
+      final results = await db.query(
+        'user_badges',
+        where: 'study_id = ?',
+        whereArgs: [studyId],
+        orderBy: 'earned_at DESC',
+      );
+
+      return results.map((e) => BadgeModel.fromMap(e)).toList();
+    } catch (e) {
+      print('Error getting earned badges: $e');
+      return [];
+    }
   }
+
 
   // ==========================================================================
   // TODO 4: SAVE BADGE
@@ -253,10 +349,20 @@ class GamificationService {
   ///
   /// This is similar to saveAssessment() from Phase 2!
   Future<void> saveBadge(BadgeModel badge) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // Same pattern as saving an assessment
-    throw UnimplementedError('saveBadge() not implemented yet');
+    try {
+      final db = await _databaseService.database;
+
+      await db.insert(
+        'user_badges',
+        badge.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    } catch (e) {
+      print('Error saving badge: $e');
+      rethrow;
+    }
   }
+
 
   // ==========================================================================
   // TODO 5: CALCULATE CURRENT STREAK
@@ -294,10 +400,34 @@ class GamificationService {
   /// If today is Friday and user has assessments on Fri, Thu, Wed, but not Tue:
   /// Streak = 3
   Future<int> calculateCurrentStreak(String studyId) async {
-    // TODO: IMPLEMENT THIS METHOD
-    // This requires working with dates - take your time!
-    throw UnimplementedError('calculateCurrentStreak() not implemented yet');
+    try {
+      final assessments =
+          await _assessmentService.getAssessmentHistory(studyId);
+
+      if (assessments.isEmpty) return 0;
+
+      int streak = 0;
+      DateTime day = DateTime.now();
+
+      bool hasAssessmentOn(DateTime date) {
+        return assessments.any((a) =>
+            a.timestamp.year == date.year &&
+            a.timestamp.month == date.month &&
+            a.timestamp.day == date.day);
+      }
+
+      while (hasAssessmentOn(day)) {
+        streak++;
+        day = day.subtract(const Duration(days: 1));
+      }
+
+      return streak;
+    } catch (e) {
+      print('Error calculating streak: $e');
+      return 0;
+    }
   }
+
 
   // ==========================================================================
   // HELPER METHODS - FULLY IMPLEMENTED
